@@ -1,58 +1,66 @@
 'use client';
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { LogoutLink, useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
+import { useEffect, useRef } from 'react';
+import { LogoutLink, useKindeBrowserClient } from '@kinde-oss/kinde-auth-nextjs';
 
 export default function UserStatusMonitor() {
-  const router = useRouter();
   const { getUser } = useKindeBrowserClient();
+  // Avoid starting more than one Kinde logout while navigation is in progress.
+  const logoutStarted = useRef(false);
 
   useEffect(() => {
-    const checkUserStatus = async () => {
-      try {
-        // Fetch current user data
-        const currentUser = getUser();
-        console.log(currentUser);
-        if (!currentUser || !currentUser.id) {
-          console.error("Unable to retrieve current user.");
-          return;
-        }
+    let checking = false;
 
-        const response = await fetch('/api/auth/user-status', { method: 'GET' });
+    // Use Kinde's configured logout link to end both the app and Kinde sessions.
+    const triggerLogout = () => {
+      if (logoutStarted.current) return;
+      logoutStarted.current = true;
+
+      const logoutLink = document.getElementById('logout-link') as HTMLAnchorElement | null;
+      window.location.assign(logoutLink?.href ?? '/api/auth/logout');
+    };
+
+    // Check the signed-in user's status without overlapping scheduled requests.
+    const checkUserStatus = async () => {
+      if (checking || logoutStarted.current) return;
+      checking = true;
+
+      try {
+        const currentUser = getUser();
+        if (!currentUser?.id) return;
+
+        const response = await fetch('/api/auth/user-status', {
+          method: 'GET',
+          cache: 'no-store',
+        });
 
         if (!response.ok) {
-          console.error('Error checking user suspension:', await response.json());
+          console.error(`User status check failed (${response.status}); signing out.`);
+          // Treat an explicit status-service failure as a reason to end the session.
+          triggerLogout();
           return;
         }
 
         const data = await response.json();
-
-        // Check if the current user is in the suspended list
         const isSuspended = data.suspendedUsers?.some(
-          (user: { id: string }) => user.id === currentUser.id
+          (user: { id: string }) => user.id === currentUser.id,
         );
 
-        if (isSuspended) {
-          console.log(`User ${currentUser.id} is suspended.`);
-
-          // Simulate a click event on the logout link
-          const logoutLink = document.getElementById('logout-link');
-          if (logoutLink) {
-            logoutLink.click(); // This triggers the logout action
-          }
-        }
-
+        // Immediately sign out a user Kinde reports as suspended.
+        if (isSuspended) triggerLogout();
       } catch (error) {
-        console.error('Error during user status check:', error);
+        // A transport failure is transient; keep the session and retry on the next interval.
+        console.error('Could not reach the user status service; will retry.', error);
+      } finally {
+        checking = false;
       }
     };
 
-    const interval = setInterval(checkUserStatus, 30000); // Check every 30 seconds
+    // Check once on mount, then periodically re-check while the app remains open.
+    void checkUserStatus();
+    const interval = setInterval(() => void checkUserStatus(), 300000);
     return () => clearInterval(interval);
-  }, [router, getUser]);
+  }, [getUser]);
 
-  return (
-    <LogoutLink id="logout-link" className="hidden" >Sign-out</LogoutLink>
-  );
+  return <LogoutLink id="logout-link" className="hidden">Sign-out</LogoutLink>;
 }
