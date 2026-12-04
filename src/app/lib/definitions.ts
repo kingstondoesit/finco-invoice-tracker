@@ -16,6 +16,18 @@ export type Customer = {
   image_url: string;
 };
 
+export type CustomerPurchase = {
+  id: string;
+  amount: number;
+  date: string;
+  status: 'pending' | 'paid';
+};
+
+export type CustomerPurchaseHistory = {
+  customer: Customer;
+  purchases: CustomerPurchase[];
+};
+
 export type Invoice = {
   id: string;
   customer_id: string;

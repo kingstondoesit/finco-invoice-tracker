@@ -1,6 +1,6 @@
 import {  
   LatestInvoiceRaw, InvoicesTable,  
-  Revenue, CustomersTableType, InvoiceForm  
+  Revenue, CustomersTableType, InvoiceForm, Customer, CustomerPurchaseHistory
 } from './definitions';  
 import { formatCurrency } from './utils';  
 import dotenv from 'dotenv';  
@@ -210,4 +210,84 @@ export async function fetchCustomers() {
   } finally {  
     client.release(); 
   }  
-}  
+}
+
+// Fetch the profile details shown on the customer avatar grid.
+export async function fetchCustomerProfiles(): Promise<Customer[]> {
+  const client = await pool.connect();
+  try {
+    const data = await client.query<Customer>(`
+      SELECT id, name, email, image_url
+      FROM customers
+      ORDER BY name ASC
+    `);
+
+    return data.rows;
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch customer profiles.');
+  } finally {
+    client.release();
+  }
+}
+
+// Fetch every invoice linked to a customer, keeping the profile even with no invoices.
+export async function fetchCustomerPurchaseHistory(
+  customerId: string,
+): Promise<CustomerPurchaseHistory | null> {
+  const client = await pool.connect();
+  try {
+    const data = await client.query<{
+      id: string;
+      name: string;
+      email: string;
+      image_url: string;
+      purchase_id: string | null;
+      amount: number | null;
+      date: string | null;
+      status: 'pending' | 'paid' | null;
+    }>(
+      `SELECT
+        customers.id,
+        customers.name,
+        customers.email,
+        customers.image_url,
+        invoices.id AS purchase_id,
+        invoices.amount,
+        invoices.date,
+        invoices.status
+      FROM customers
+      LEFT JOIN invoices ON invoices.customer_id = customers.id
+      WHERE customers.id = $1
+      ORDER BY invoices.date DESC NULLS LAST, invoices.id DESC`,
+      [customerId],
+    );
+
+    if (data.rows.length === 0) return null;
+
+    const firstRow = data.rows[0];
+    return {
+      customer: {
+        id: firstRow.id,
+        name: firstRow.name,
+        email: firstRow.email,
+        image_url: firstRow.image_url,
+      },
+      purchases: data.rows.flatMap((row) =>
+        row.purchase_id && row.amount !== null && row.date && row.status
+          ? [{
+              id: row.purchase_id,
+              amount: row.amount,
+              date: row.date,
+              status: row.status,
+            }]
+          : [],
+      ),
+    };
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch customer purchase history.');
+  } finally {
+    client.release();
+  }
+}
