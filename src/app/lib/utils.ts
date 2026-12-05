@@ -28,6 +28,19 @@ export const formatDateToLocal = (
   return formatter.format(date);
 };
 
+export const invoiceListSearchParams = (query: string, page: number) => {
+  const params = new URLSearchParams();
+  if (query) params.set('query', query);
+  if (Number.isInteger(page) && page > 1) params.set('page', String(page));
+
+  return params.toString();
+};
+
+export const invoiceListHref = (query: string, page: number) => {
+  const search = invoiceListSearchParams(query, page);
+  return search ? `/dashboard/invoices?${search}` : '/dashboard/invoices';
+};
+
 export const generateYAxis = (revenue: Revenue[]) => {
   // Calculate what labels we need to display on the y-axis
   // based on highest record and in 1000s

@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { pool } from './data';
+import type { PoolClient } from 'pg';
+import { invoiceListHref } from './utils';
 
 const FormSchema = z.object({
   id: z.string(),
@@ -15,7 +17,7 @@ const FormSchema = z.object({
 
 const CreateInvoice = FormSchema.omit({ id: true, date: true });
 
-export async function createInvoice(formData: FormData) {
+export async function createInvoice(query: string, page: number, formData: FormData) {
   const client = await pool.connect();
   try {
     const { customer_Id, amount, status } = CreateInvoice.parse({
@@ -34,7 +36,7 @@ export async function createInvoice(formData: FormData) {
 
     console.log('Invoice created successfully 🟢');
 
-    await updateRevenue();
+    await updateRevenue(client);
 
     revalidatePath('/dashboard/invoices');
     revalidatePath('/dashboard');
@@ -44,13 +46,18 @@ export async function createInvoice(formData: FormData) {
 
   } finally {
     client.release();
-    redirect('/dashboard/invoices');
+    redirect(invoiceListHref(query, page));
   }
 }
 
 const UpdateInvoice = FormSchema.omit({ id: true, date: true });
 
-export async function updateInvoice(id: string, formData: FormData) {
+export async function updateInvoice(
+  id: string,
+  query: string,
+  page: number,
+  formData: FormData,
+) {
   const client = await pool.connect();
   try {
     const { customer_Id, amount, status } = UpdateInvoice.parse({
@@ -69,7 +76,7 @@ export async function updateInvoice(id: string, formData: FormData) {
 
     console.log('Invoice updated successfully 🟢');
 
-    await updateRevenue();
+    await updateRevenue(client);
 
     revalidatePath('/dashboard/invoices');
     revalidatePath('/dashboard');
@@ -79,11 +86,11 @@ export async function updateInvoice(id: string, formData: FormData) {
 
   } finally {
     client.release();
-    redirect('/dashboard/invoices');
+    redirect(invoiceListHref(query, page));
   }
 }
 
-export async function deleteInvoice(id: string) {
+export async function deleteInvoice(id: string, query: string, page: number) {
   const client = await pool.connect();
   try {
     await client.query(
@@ -94,7 +101,7 @@ export async function deleteInvoice(id: string) {
 
     console.log('Invoice deleted successfully 🟢');
 
-    await updateRevenue();
+    await updateRevenue(client);
 
     revalidatePath('/dashboard/invoices');
     revalidatePath('/dashboard');
@@ -104,10 +111,13 @@ export async function deleteInvoice(id: string) {
   } finally {
     client.release();
   }
+
+  // Return to the same filtered page so it renders the updated records after deletion.
+  redirect(invoiceListHref(query, page));
 }
 
-export async function updateRevenue() {
-  const client = await pool.connect();
+// Reuse the invoice action's checked-out connection instead of taking another pool slot.
+export async function updateRevenue(client: PoolClient) {
   try {
     // Delete the existing revenue data
     await client.query(`DELETE FROM revenue`);
@@ -157,7 +167,5 @@ export async function updateRevenue() {
     console.log("Revenue updated 🟢");
   } catch (error) {
     console.error('Error updating revenue:', error);
-  } finally {
-    client.release();
   }
 }  

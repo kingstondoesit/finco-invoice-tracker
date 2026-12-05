@@ -14,16 +14,20 @@ import { updateInvoice } from '@/app/lib/actions';
 export default function EditInvoiceForm({
   invoice,
   customers,
+  query,
+  currentPage,
 }: {
   invoice: InvoiceForm;
   customers: CustomerField[];
+  query: string;
+  currentPage: number;
 }) {
 
-  const updateInvoiceWithId = updateInvoice.bind(null, invoice.id);
+  const updateInvoiceWithState = updateInvoice.bind(null, invoice.id, query, currentPage);
   const {back} = useRouter()
 
   return (
-    <form action={updateInvoiceWithId}>
+    <form action={updateInvoiceWithState}>
       <div className="rounded-md bg-gray-50 p-4 md:p-6">
         {/* Customer Name */}
         <div className="mb-4">
