@@ -11,7 +11,7 @@ export default function UserStatusMonitor() {
   useEffect(() => {
     let checking = false;
 
-    // Use Kinde's configured logout link to end both the app and Kinde sessions.
+    // Use Kinde's standard logout route to clear its session cookies and sign out.
     const triggerLogout = () => {
       if (logoutStarted.current) return;
       logoutStarted.current = true;
@@ -35,19 +35,31 @@ export default function UserStatusMonitor() {
         });
 
         if (!response.ok) {
+          const result = await response.json() as { retryable?: boolean };
+          if (result.retryable) {
+            // A temporary upstream outage is not evidence that the user should be signed out.
+            console.warn(`User status check temporarily unavailable (${response.status}); will retry.`);
+            return;
+          }
+
           console.error(`User status check failed (${response.status}); signing out.`);
           // Treat an explicit status-service failure as a reason to end the session.
           triggerLogout();
           return;
         }
 
-        const data = await response.json();
-        const isSuspended = data.suspendedUsers?.some(
-          (user: { id: string }) => user.id === currentUser.id,
-        );
+        const data = await response.json() as { success?: boolean; isSuspended?: boolean };
+        if (data.success !== true || typeof data.isSuspended !== 'boolean') {
+          console.error('User status response was invalid; signing out.');
+          triggerLogout();
+          return;
+        }
 
         // Immediately sign out a user Kinde reports as suspended.
-        if (isSuspended) triggerLogout();
+        if (data.isSuspended) {
+          console.error('This User has been suspended by Kinde; signing out...');
+          triggerLogout();
+        }
       } catch (error) {
         // A transport failure is transient; keep the session and retry on the next interval.
         console.error('Could not reach the user status service; will retry.', error);
@@ -58,7 +70,7 @@ export default function UserStatusMonitor() {
 
     // Check once on mount, then periodically re-check while the app remains open.
     void checkUserStatus();
-    const interval = setInterval(() => void checkUserStatus(), 300000);
+    const interval = setInterval(() => void checkUserStatus(), 120000);
     return () => clearInterval(interval);
   }, [getUser]);
 

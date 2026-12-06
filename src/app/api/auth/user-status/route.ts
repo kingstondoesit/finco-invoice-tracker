@@ -1,6 +1,24 @@
 import { NextResponse } from 'next/server';
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server';
-import { User } from '@/app/lib/auth-definitions';
+
+class KindeNetworkError extends Error {
+  constructor(readonly cause: unknown) {
+    super('Kinde is temporarily unreachable');
+    this.name = 'KindeNetworkError';
+  }
+}
+
+// Mark transport failures as retryable so the client doesn't sign out a valid user.
+async function fetchKinde(input: string, init: RequestInit) {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    if (error instanceof TypeError && error.message === 'fetch failed') {
+      throw new KindeNetworkError(error);
+    }
+    throw error;
+  }
+}
 
 // Prefer a short-lived M2M token; retain KINDE_API_TOKEN for existing deployments.
 async function getManagementApiToken(issuerUrl: string) {
@@ -12,7 +30,7 @@ async function getManagementApiToken(issuerUrl: string) {
     throw new Error('Kinde Management API credentials are not configured');
   }
 
-  const response = await fetch(`${issuerUrl}/oauth2/token`, {
+  const response = await fetchKinde(`${issuerUrl}/oauth2/token`, {
     method: 'POST',
     headers: {
       Accept: 'application/json',
@@ -39,23 +57,53 @@ async function getManagementApiToken(issuerUrl: string) {
   return data.access_token;
 }
 
-// Read user suspension flags using the Management API token.
-async function fetchUsers(issuerUrl: string, token: string) {
-  const response = await fetch(`${issuerUrl}/api/v1/users`, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    cache: 'no-store',
-  });
+// Read the current user's suspension flag from the users collection, which includes it.
+async function fetchUserSuspensionStatus(issuerUrl: string, token: string, userId: string) {
+  let nextToken: string | undefined;
+  const seenTokens = new Set<string>();
 
-  if (!response.ok) {
-    throw new Error(`Kinde users request failed (${response.status})`);
-  }
+  do {
+    const url = new URL(`${issuerUrl}/api/v1/users`);
+    url.searchParams.set('user_id', userId);
+    if (nextToken) url.searchParams.set('next_token', nextToken);
 
-  const data = await response.json();
-  return data.users;
+    const response = await fetchKinde(url.toString(), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new Error(`Kinde users request failed (${response.status})`);
+    }
+
+    const data = await response.json() as {
+      users?: Array<{ id?: string; is_suspended?: boolean }>;
+      next_token?: string;
+    };
+    if (!Array.isArray(data.users)) {
+      throw new Error('Kinde users response did not include a users array');
+    }
+
+    const user = data.users.find((candidate) => candidate.id === userId);
+    if (user) {
+      if (typeof user.is_suspended !== 'boolean') {
+        throw new Error('Kinde user response did not include a suspension status');
+      }
+      return user.is_suspended;
+    }
+
+    nextToken = data.next_token;
+    if (nextToken && seenTokens.has(nextToken)) {
+      throw new Error('Kinde users pagination returned a repeated token');
+    }
+    if (nextToken) seenTokens.add(nextToken);
+  } while (nextToken);
+
+  throw new Error('Kinde users response did not include the authenticated user');
 }
 
 export async function GET() {
@@ -92,17 +140,25 @@ export async function GET() {
 
   try {
     const token = await getManagementApiToken(issuerUrl);
-    const users = await fetchUsers(issuerUrl, token);
-    const isSuspended = users.some(
-      (user: User) => user.id === currentUser.id && user.is_suspended,
-    );
+    const isSuspended = await fetchUserSuspensionStatus(issuerUrl, token, currentUser.id);
+
+    // Keep a server-side trace because the browser navigates away immediately on suspension.
+    if (isSuspended) {
+      console.error('This User has been suspended by Kinde; signing out...');
+    }
 
     // Return only this user's status, not details about other Kinde accounts.
-    return NextResponse.json({
-      success: true,
-      suspendedUsers: isSuspended ? [{ id: currentUser.id }] : [],
-    });
+    return NextResponse.json({ success: true, isSuspended });
   } catch (error) {
+    // Let the monitor retry when DNS or network connectivity prevents contacting Kinde.
+    if (error instanceof KindeNetworkError) {
+      console.warn('Kinde user-status check is temporarily unavailable:', error.cause);
+      return NextResponse.json(
+        { success: false, retryable: true, error: 'Kinde is temporarily unreachable' },
+        { status: 503 },
+      );
+    }
+
     // Keep upstream details in server logs while returning a generic client response.
     console.error('Failed to check Kinde user status:', error);
     return NextResponse.json(
