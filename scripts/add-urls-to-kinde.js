@@ -88,13 +88,14 @@ async function getAuthToken() {
   }
   
   (async () => {
-    if (process.env.VERCEL == 1) {
+    if (process.env.VERCEL === "1") {
       try {
         const authToken = await getAuthToken();
         await addCallbackUrlToKinde(authToken);
         await addLogoutUrlToKinde(authToken);
       } catch (error) {
         console.error("Script failed:", error);
+        process.exitCode = 1;
       }
     }
   })();
