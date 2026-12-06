@@ -1,6 +1,7 @@
-import { db, VercelPoolClient } from "@vercel/postgres";
+import type { PoolClient } from 'pg';
+import { pool } from '../lib/db';
 
-async function listInvoices(client: VercelPoolClient) {  
+async function listInvoices(client: PoolClient) {
     const data = await client.query(`  
         SELECT invoices.amount, invoices.status, customers.name, invoices.amount, customers.email, invoices.id, invoices.date  
         FROM invoices  
@@ -9,7 +10,7 @@ async function listInvoices(client: VercelPoolClient) {
     return data.rows;  
 }  
 
-async function fetchInvoicesPages(client: VercelPoolClient, query: string) {
+async function fetchInvoicesPages(client: PoolClient, query: string) {
     const count = await client.query(`  
       SELECT COUNT(*)  
       FROM invoices  
@@ -25,17 +26,16 @@ async function fetchInvoicesPages(client: VercelPoolClient, query: string) {
     return count.rows[0].count;
     }
 
-export async function GET() {  
-    const client = await db.connect();  
-    const testQuery = 'delba';  
-
+export async function GET() {
+    let client: PoolClient | undefined;
     try {  
+        client = await pool.connect();
         const invoices = await listInvoices(client);  
-        const count = await fetchInvoicesPages(client, testQuery); // Use the hardcoded query  
+        const count = await fetchInvoicesPages(client, 'delba');
 
         return Response.json({  
             invoices,  
-            "query result": count // Return both invoices and query count 
+            "query result": count
         });  
     } catch (error) {  
         console.error(error); // Log the error for further inspection  
@@ -44,6 +44,6 @@ export async function GET() {
             { status: 500 }  
         );  
     } finally {  
-        client.release();  
+        client?.release();
     }  
 }  

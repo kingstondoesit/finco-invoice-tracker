@@ -3,22 +3,9 @@ import {
   Revenue, CustomersTableType, InvoiceForm, Customer, CustomerPurchaseHistory
 } from './definitions';
 import { formatCurrency } from './utils';
-import dotenv from 'dotenv';
-import { Pool } from 'pg'; // Use Pool instead of Client
+import { pool } from './db';
 
-dotenv.config();
-
-const globalForPostgres = globalThis as typeof globalThis & { postgresPool?: Pool };
-
-// Reuse one small pool per app process to avoid exhausting Supabase session-mode slots.
-export const pool = globalForPostgres.postgresPool ?? new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 1,
-  ssl: {
-    rejectUnauthorized: false,
-  },
-});
-globalForPostgres.postgresPool = pool;
+export { pool };
 
 // Function to fetch revenue data
 export async function fetchRevenue() {

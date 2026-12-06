@@ -1,18 +1,20 @@
 import dotenv from 'dotenv';
-import { createClient } from '@vercel/postgres';
+import { Pool } from 'pg';
 dotenv.config();
 
-const client = createClient()
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+});
 
 async function testConnection() {
   try {
-    await client.connect();
-    const res = await client.sql`SELECT * FROM invoices`;
+    const res = await pool.query('SELECT * FROM invoices');
     console.log('Connected successfully:', res.rows);
   } catch (err) {
     console.error('Error connecting to database:', err);
   } finally {
-    await client.end();
+    await pool.end();
   }
 }
 
