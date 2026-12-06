@@ -13,11 +13,11 @@ async function getAuthToken() {
           audience: `${process.env.KINDE_ISSUER_URL}/api`
         })
       });
-  
+
       if (!response.ok) {
         throw new Error(`Failed to get auth token: ${response.statusText}`);
       }
-  
+
       const data = await response.json();
       return data.access_token;
     } catch (error) {
@@ -25,7 +25,7 @@ async function getAuthToken() {
       throw error;
     }
   }
-  
+
   async function addLogoutUrlToKinde(token) {
     try {
       const response = await fetch(
@@ -38,23 +38,23 @@ async function getAuthToken() {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            urls: [`https://${process.env.VERCEL_URL}`]
+            urls: [`https://${process.env.KINDE_SITE_URL}`]
           })
         }
       );
-  
+
       if (!response.ok) {
         throw new Error(`Failed to add logout URL to Kinde: ${response.statusText}`);
       }
-  
+
       const responseData = await response.json();
-      console.log(`SUCCESS: Logout URL added to Kinde: ${process.env.VERCEL_URL}`, responseData);
+      console.log(`SUCCESS: Logout URL added to Kinde: ${process.env.KINDE_SITE_URL}`, responseData);
     } catch (error) {
       console.error("Failed to add logout URL to Kinde", error);
       throw error;
     }
   }
-  
+
   async function addCallbackUrlToKinde(token) {
     try {
       const response = await fetch(
@@ -67,18 +67,18 @@ async function getAuthToken() {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            urls: [`https://${process.env.VERCEL_URL}/api/auth/kinde_callback`]
+            urls: [`${process.env.KINDE_SITE_URL}/api/auth/kinde_callback`]
           })
         }
       );
-  
+
       if (!response.ok) {
         throw new Error(`Failed to add callback URL to Kinde: ${response.statusText}`);
       }
-  
+
       const responseData = await response.json();
       console.log(
-        `SUCCESS: Callback URL added to Kinde: ${process.env.VERCEL_URL}/api/auth/kinde_callback`,
+        `SUCCESS: Callback URL added to Kinde: ${process.env.KINDE_SITE_URL}/api/auth/kinde_callback`,
         responseData
       );
     } catch (error) {
@@ -86,7 +86,7 @@ async function getAuthToken() {
       throw error;
     }
   }
-  
+
   (async () => {
     if (process.env.VERCEL === "1") {
       try {
