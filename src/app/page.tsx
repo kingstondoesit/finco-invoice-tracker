@@ -8,7 +8,7 @@ import LandingButton from "@/app/ui/landing-button";
 
 export default async function Page() {
   const session = getKindeServerSession();
-  const isAuthenticated = await session.isAuthenticated();
+  const isAuthenticated = (await session.isAuthenticated()) ?? false;
 
   return (
     <main className="flex min-h-screen flex-col p-6">
