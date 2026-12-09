@@ -25,7 +25,7 @@ export async function createInvoice(query: string, page: number, formData: FormD
       amount: formData.get('amount'),
       status: formData.get('status'),
     });
-    const amountInCents = amount * 100;
+    const amountInCents = Math.round(amount * 100);
     const date = new Date().toISOString().split('T')[0];
 
     await client.query(
@@ -65,7 +65,7 @@ export async function updateInvoice(
       amount: formData.get('amount'),
       status: formData.get('status'),
     });
-    const amountInCents = amount * 100;
+    const amountInCents = Math.round(amount * 100);
 
     await client.query(
       `UPDATE invoices
