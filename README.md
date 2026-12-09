@@ -80,13 +80,13 @@ See [`.env.example`](./.env.example) for a copyable local template.
 | `KINDE_ISSUER_URL` | Yes | Kinde environment issuer URL, for example `https://<tenant>.kinde.com` |
 | `KINDE_CLIENT_ID` | Yes | Kinde web application client ID |
 | `KINDE_CLIENT_SECRET` | Yes | Kinde web application client secret |
-| `KINDE_SITE_URL` | Recommended | Canonical app origin. Vercel production defaults to `VERCEL_PROJECT_PRODUCTION_URL`; previews default to their own `VERCEL_URL`. |
-| `KINDE_POST_LOGIN_REDIRECT_URL` | Recommended | Where Kinde returns users after login; normally the dashboard URL |
-| `KINDE_POST_LOGOUT_REDIRECT_URL` | Recommended | Where Kinde returns users after logout; normally the site origin |
+| `KINDE_SITE_URL` | Recommended | Canonical production origin. Vercel previews always use their own `VERCEL_URL`. |
+| `KINDE_POST_LOGIN_REDIRECT_URL` | Recommended | Where Kinde returns users after login; normally the dashboard URL. Previews use their own dashboard URL. |
+| `KINDE_POST_LOGOUT_REDIRECT_URL` | Recommended | Where Kinde returns users after logout; normally the site origin. Previews use their own origin. |
 | `KINDE_M2M_CLIENT_ID` and `KINDE_M2M_CLIENT_SECRET` | Required for status checks unless using the legacy token | Kinde Management API client credentials |
 | `KINDE_API_TOKEN` | Legacy alternative | Static Management API token; prefer M2M credentials |
 
-`VERCEL`, `VERCEL_URL`, and `VERCEL_PROJECT_PRODUCTION_URL` are supplied by Vercel and should not be added manually. `VERCEL_URL` is unique to a deployment; the app uses `VERCEL_PROJECT_PRODUCTION_URL` for production and `VERCEL_URL` for previews when explicit Kinde URLs are not set. This keeps the production callback on the stable project domain instead of the generated deployment hostname.
+`VERCEL`, `VERCEL_URL`, and `VERCEL_PROJECT_PRODUCTION_URL` are supplied by Vercel and should not be added manually. `VERCEL_URL` is unique to a deployment; the app uses `VERCEL_PROJECT_PRODUCTION_URL` as the production fallback and always uses `VERCEL_URL` for previews, even if production Kinde URLs are also configured. This keeps production on its stable project domain and ensures a preview sign-in returns to the preview that initiated it.
 
 ## 5. Run locally
 
@@ -113,7 +113,7 @@ npm start
 
 1. Push the repository to GitHub and import it into Vercel.
 2. Keep the project root at the repository root and use the Next.js framework preset.
-3. Add the required variables from `.env.example` in **Project Settings → Environment Variables**. Configure them separately for Production and Preview where appropriate; do not copy production secrets into untrusted previews.
+3. Add the required variables from `.env.example` in **Project Settings → Environment Variables**. Set production redirect URLs for Production only; preview deployments derive their own URLs automatically. Do not copy production secrets into untrusted previews.
 4. Set `DATABASE_URL` to the Supabase PostgreSQL pooler URI. For the production domain `https://finco-tracker.vercel.app`, set:
 
    ```text
@@ -122,8 +122,8 @@ npm start
    KINDE_POST_LOGOUT_REDIRECT_URL=https://finco-tracker.vercel.app
    ```
 
-   Use your custom production domain instead if it is the canonical URL. Do not use the generated deployment hostname (for example, `dashboard-next-...vercel.app`) for production redirects. For previews, either set these three variables to that preview's origin or leave them unset so the app uses that deployment's `VERCEL_URL`.
-5. Add the matching production callback URL `https://finco-tracker.vercel.app/api/auth/kinde_callback` and logout URL `https://finco-tracker.vercel.app` to the Kinde application's allowlists. Add equivalent URLs for any custom domain or preview host you use.
+   Use your custom production domain instead if it is the canonical URL. Do not use the generated deployment hostname (for example, `dashboard-next-...vercel.app`) for production redirects. Preview deployments ignore these production URLs and use their own `VERCEL_URL`.
+5. Add the matching production callback URL `https://finco-tracker.vercel.app/api/auth/kinde_callback` and logout URL `https://finco-tracker.vercel.app` to the Kinde application's allowlists. Also allow the preview callback URL(s) and origin(s) used by Vercel previews; Kinde must accept the preview callback domain for preview sign-in to complete.
 6. Use the `npm run build` build command. The lockfile-based local install command is `npm ci`; keep the lockfile committed whenever dependencies change.
 7. After deployment, test Kinde login/logout, dashboard queries, invoice changes, and customer history.
 

@@ -5,13 +5,20 @@ const vercelDomain = process.env.VERCEL_ENV === 'production'
 const inferredSiteUrl = vercelDomain
   ? `https://${vercelDomain}`
   : 'http://localhost:3000';
-const siteUrl = (process.env.KINDE_SITE_URL ?? inferredSiteUrl).replace(/\/+$/, '');
+const isVercelPreview = process.env.VERCEL_ENV === 'preview';
+const siteUrl = (
+  isVercelPreview ? inferredSiteUrl : process.env.KINDE_SITE_URL ?? inferredSiteUrl
+).replace(/\/+$/, '');
 
 const nextConfig = {
   env: {
     KINDE_SITE_URL: siteUrl,
-    KINDE_POST_LOGOUT_REDIRECT_URL: process.env.KINDE_POST_LOGOUT_REDIRECT_URL ?? siteUrl,
-    KINDE_POST_LOGIN_REDIRECT_URL: process.env.KINDE_POST_LOGIN_REDIRECT_URL ?? `${siteUrl}/dashboard`,
+    KINDE_POST_LOGOUT_REDIRECT_URL: isVercelPreview
+      ? siteUrl
+      : process.env.KINDE_POST_LOGOUT_REDIRECT_URL ?? siteUrl,
+    KINDE_POST_LOGIN_REDIRECT_URL: isVercelPreview
+      ? `${siteUrl}/dashboard`
+      : process.env.KINDE_POST_LOGIN_REDIRECT_URL ?? `${siteUrl}/dashboard`,
   }
 };
 
