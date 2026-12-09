@@ -24,7 +24,7 @@ export default async function Page() {
           >
             <strong>Hi! Welcome to Acme.</strong> {" "}
             <span className="text-blue-600">
-              Create, Update </span> and <span className="text-blue-600"> Manage 
+              Create, Update </span> and <span className="text-blue-600"> Manage
             </span> customer invoices. <span className="text-blue-600"> <br />
               Monitor </span> company revenue - all in one place.
           </p>
