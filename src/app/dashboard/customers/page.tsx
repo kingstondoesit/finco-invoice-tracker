@@ -1,6 +1,7 @@
 import { lusitana } from '@/app/ui/fonts';
 import Image from 'next/image';
 import Link from 'next/link';
+import { UserPlusIcon } from '@heroicons/react/24/outline';
 import { fetchCustomerProfiles } from '@/app/lib/data';
 
 export const metadata = {
@@ -12,11 +13,20 @@ export default async function Page() {
 
   return (
     <main className="w-full">
-      <div className="mb-8">
-        <h1 className={`${lusitana.className} text-2xl`}>Customers</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Select a customer to review their purchase history.
-        </p>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className={`${lusitana.className} text-2xl`}>Customers</h1>
+          <p className="mt-2 text-sm text-gray-500">
+            Select a customer to review their purchase history.
+          </p>
+        </div>
+        <Link
+          href="/dashboard/customers/create"
+          className="flex h-10 w-fit items-center gap-2 rounded-lg bg-blue-500 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
+          <UserPlusIcon className="h-5 w-5" aria-hidden="true" />
+          Add customer
+        </Link>
       </div>
 
       {customers.length === 0 ? (

@@ -1,5 +1,6 @@
 'use server';
 
+import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -168,4 +169,76 @@ export async function updateRevenue(client: PoolClient) {
   } catch (error) {
     console.error('Error updating revenue:', error);
   }
-}  
+}
+
+const customerAvatarPaths = [
+  '/customers/amy-burns.png',
+  '/customers/balazs-orban.png',
+  '/customers/delba-de-oliveira.png',
+  '/customers/evil-rabbit.png',
+  '/customers/jordan-brew.png',
+  '/customers/lee-robinson.png',
+  '/customers/michael-novotny.png',
+] as const;
+
+const CreateCustomerSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a customer name.').max(255, 'Name must be 255 characters or fewer.'),
+  email: z.string().trim().email('Enter a valid email address.').max(255, 'Email must be 255 characters or fewer.'),
+  image_url: z.string().refine(
+    (imageUrl) => customerAvatarPaths.includes(imageUrl as (typeof customerAvatarPaths)[number]),
+    'Choose one of the available profile images.',
+  ),
+});
+
+export type CreateCustomerState = {
+  errors?: {
+    name?: string[];
+    email?: string[];
+    image_url?: string[];
+  };
+  message?: string;
+};
+
+export async function createCustomer(
+  _previousState: CreateCustomerState,
+  formData: FormData,
+): Promise<CreateCustomerState> {
+  const session = getKindeServerSession();
+  if (!(await session.isAuthenticated())) {
+    return { message: 'Your session has expired. Sign in and try again.' };
+  }
+
+  const user = await session.getUser();
+  if (!user?.id) {
+    return { message: 'Unable to verify your account. Please sign in again.' };
+  }
+
+  const parsed = CreateCustomerSchema.safeParse({
+    name: formData.get('name'),
+    email: formData.get('email'),
+    image_url: formData.get('image_url'),
+  });
+
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors };
+  }
+
+  let client: PoolClient | undefined;
+  try {
+    client = await pool.connect();
+    await client.query(
+      `INSERT INTO customers (name, email, image_url)
+       VALUES ($1, $2, $3)`,
+      [parsed.data.name, parsed.data.email, parsed.data.image_url],
+    );
+  } catch (error) {
+    console.error('Error creating customer:', error);
+    return { message: 'Could not save the customer. Please try again.' };
+  } finally {
+    client?.release();
+  }
+
+  revalidatePath('/dashboard/customers');
+  revalidatePath('/dashboard');
+  redirect('/dashboard/customers');
+}
