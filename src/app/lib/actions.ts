@@ -1,5 +1,8 @@
 'use server';
 
+import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server';
+import { del, put } from '@vercel/blob';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -168,4 +171,129 @@ export async function updateRevenue(client: PoolClient) {
   } catch (error) {
     console.error('Error updating revenue:', error);
   }
-}  
+}
+
+const customerImageExtensions = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+} as const;
+
+const maxCustomerPhotoSize = 3 * 1024 * 1024;
+
+const CreateCustomerSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a customer name.').max(255, 'Name must be 255 characters or fewer.'),
+  email: z.string().trim().email('Enter a valid email address.').max(255, 'Email must be 255 characters or fewer.'),
+});
+
+export type CreateCustomerState = {
+  errors?: {
+    name?: string[];
+    email?: string[];
+    image_file?: string[];
+  };
+  message?: string;
+};
+
+function hasSupportedImageSignature(contentType: string, header: Uint8Array) {
+  if (contentType === 'image/jpeg') {
+    return header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  }
+
+  if (contentType === 'image/png') {
+    return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
+      (byte, index) => header[index] === byte,
+    );
+  }
+
+  if (contentType === 'image/webp') {
+    return (
+      header[0] === 0x52 &&
+      header[1] === 0x49 &&
+      header[2] === 0x46 &&
+      header[3] === 0x46 &&
+      header[8] === 0x57 &&
+      header[9] === 0x45 &&
+      header[10] === 0x42 &&
+      header[11] === 0x50
+    );
+  }
+
+  return false;
+}
+
+export async function createCustomer(
+  _previousState: CreateCustomerState,
+  formData: FormData,
+): Promise<CreateCustomerState> {
+  const session = getKindeServerSession();
+  if (!(await session.isAuthenticated())) {
+    return { message: 'Your session has expired. Sign in and try again.' };
+  }
+
+  const user = await session.getUser();
+  if (!user?.id) {
+    return { message: 'Unable to verify your account. Please sign in again.' };
+  }
+
+  const parsed = CreateCustomerSchema.safeParse({
+    name: formData.get('name'),
+    email: formData.get('email'),
+  });
+
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors };
+  }
+
+  const imageFile = formData.get('image_file');
+  if (!(imageFile instanceof File) || imageFile.size === 0) {
+    return { errors: { image_file: ['Choose a profile photo to upload.'] } };
+  }
+
+  const imageExtension = customerImageExtensions[imageFile.type as keyof typeof customerImageExtensions];
+  if (!imageExtension || imageFile.size > maxCustomerPhotoSize) {
+    return { errors: { image_file: ['Upload a JPG, PNG, or WebP photo up to 3 MB.'] } };
+  }
+
+  const imageHeader = new Uint8Array(await imageFile.slice(0, 12).arrayBuffer());
+  if (!hasSupportedImageSignature(imageFile.type, imageHeader)) {
+    return { errors: { image_file: ['The selected file is not a valid JPG, PNG, or WebP image.'] } };
+  }
+
+  const pathname = `customer-photos/${randomUUID()}.${imageExtension}`;
+  let uploadedPath: string | undefined;
+  let client: PoolClient | undefined;
+
+  try {
+    const uploadedPhoto = await put(pathname, imageFile, {
+      access: 'private',
+      contentType: imageFile.type,
+      addRandomSuffix: false,
+      allowOverwrite: false,
+    });
+    uploadedPath = uploadedPhoto.pathname;
+
+    client = await pool.connect();
+    await client.query(
+      `INSERT INTO customers (name, email, image_url)
+       VALUES ($1, $2, $3)`,
+      [parsed.data.name, parsed.data.email, uploadedPhoto.pathname],
+    );
+  } catch (error) {
+    if (uploadedPath) {
+      try {
+        await del(uploadedPath);
+      } catch (cleanupError) {
+        console.error('Failed to remove an unreferenced customer photo:', cleanupError);
+      }
+    }
+    console.error('Error creating customer:', error);
+    return { message: 'Could not save the customer. Please try again.' };
+  } finally {
+    client?.release();
+  }
+
+  revalidatePath('/dashboard/customers');
+  revalidatePath('/dashboard');
+  redirect('/dashboard/customers');
+}
