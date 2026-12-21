@@ -19,10 +19,11 @@ export const config = {
         * - auth (authentication routes)
         * - robots.txt (robots.txt file)
         * - images (image directory)
+        * - customers (customer avatar images)
         * - login (login page)
         * - home page (represented with $ after beginning /)
         * - dashboard page
         */
-        '/((?!api|_next/static|_next/image|favicon.ico|auth|robots.txt|images|login|$).*)', 
+        '/((?!api|_next/static|_next/image|favicon.ico|auth|robots.txt|images|customers|login|$).*)',
         ]
 };
