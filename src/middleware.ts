@@ -24,6 +24,6 @@ export const config = {
         * - home page (represented with $ after beginning /)
         * - dashboard page
         */
-        '/((?!api|_next/static|_next/image|favicon.ico|auth|robots.txt|images|customers|login|$).*)',
+        '/((?!api|_next/static|_next/image|favicon.ico|auth|robots.txt|images|customers|login|signup|$).*)',
         ]
 };
