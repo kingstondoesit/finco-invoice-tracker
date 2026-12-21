@@ -11,6 +11,11 @@ const siteUrl = (
 ).replace(/\/+$/, '');
 
 const nextConfig = {
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '4mb',
+    },
+  },
   env: {
     KINDE_SITE_URL: siteUrl,
     KINDE_POST_LOGOUT_REDIRECT_URL: isVercelPreview

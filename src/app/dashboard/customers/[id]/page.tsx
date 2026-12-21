@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fetchCustomerPurchaseHistory } from '@/app/lib/data';
+import { getCustomerPhotoSrc } from '@/app/lib/customer-photo';
 import { formatCurrency, formatDateToLocal } from '@/app/lib/utils';
 import { lusitana } from '@/app/ui/fonts';
 
@@ -35,8 +36,9 @@ export default async function CustomerHistoryPage(props: {
 
       <section className="mt-6 flex flex-col gap-5 rounded-xl bg-gray-50 p-6 sm:flex-row sm:items-center">
         <Image
-          src={history.customer.image_url}
+          src={getCustomerPhotoSrc(history.customer.image_url)}
           alt={`${history.customer.name}'s profile`}
+          unoptimized
           width={112}
           height={112}
           className="aspect-square rounded-full object-cover ring-4 ring-white shadow-sm"

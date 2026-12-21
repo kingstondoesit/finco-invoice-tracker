@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { lusitana } from '@/app/ui/fonts';
 import { LatestInvoice } from '@/app/lib/definitions';
 import { fetchLatestInvoices } from '@/app/lib/data';
+import { getCustomerPhotoSrc } from '@/app/lib/customer-photo';
 
 export default async function LatestInvoices() {
   const latestInvoices: LatestInvoice[] = await fetchLatestInvoices();
@@ -34,8 +35,9 @@ export default async function LatestInvoices() {
               >
                 <div className="flex items-center">
                   <Image
-                    src={invoice.image_url}
+                    src={getCustomerPhotoSrc(invoice.image_url)}
                     alt={`${invoice.name}'s profile picture`}
+                    unoptimized
                     className="mr-4 rounded-full"
                     width={32}
                     height={32}

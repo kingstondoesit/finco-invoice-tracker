@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { UserPlusIcon } from '@heroicons/react/24/outline';
 import { fetchCustomerProfiles } from '@/app/lib/data';
+import { getCustomerPhotoSrc } from '@/app/lib/customer-photo';
 
 export const metadata = {
   title: 'Customers',
@@ -43,8 +44,9 @@ export default async function Page() {
                 className="group flex h-full flex-col items-center rounded-xl bg-gray-50 p-5 text-center transition hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
               >
                 <Image
-                  src={customer.image_url}
+                  src={getCustomerPhotoSrc(customer.image_url)}
                   alt={`${customer.name}'s profile`}
+                  unoptimized
                   width={112}
                   height={112}
                   className="mb-4 aspect-square rounded-full object-cover ring-4 ring-white shadow-sm transition group-hover:ring-blue-100"

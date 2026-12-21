@@ -2,27 +2,23 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { Button } from '@/app/ui/button';
 import { createCustomer, type CreateCustomerState } from '@/app/lib/actions';
-
-const avatars = [
-  { src: '/customers/amy-burns.png', name: 'Amy Burns' },
-  { src: '/customers/balazs-orban.png', name: 'Balazs Orban' },
-  { src: '/customers/delba-de-oliveira.png', name: 'Delba de Oliveira' },
-  { src: '/customers/evil-rabbit.png', name: 'Evil Rabbit' },
-  { src: '/customers/jordan-brew.png', name: 'Jordan Brew' },
-  { src: '/customers/lee-robinson.png', name: 'Lee Robinson' },
-  { src: '/customers/michael-novotny.png', name: 'Michael Novotny' },
-];
 
 const initialState: CreateCustomerState = {};
 
 export default function CreateCustomerForm() {
   const [state, formAction, isPending] = useActionState(createCustomer, initialState);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   return (
-    <form action={formAction} className="max-w-2xl">
+    <form action={formAction} aria-busy={isPending} className="max-w-2xl">
       <div className="rounded-xl bg-gray-50 p-4 md:p-6">
         <div className="mb-5">
           <label htmlFor="name" className="mb-2 block text-sm font-medium text-gray-900">
@@ -70,51 +66,56 @@ export default function CreateCustomerForm() {
           )}
         </div>
 
-        <fieldset aria-describedby={state.errors?.image_url ? 'customer-image-error' : undefined}>
+        <fieldset aria-describedby={state.errors?.image_file ? 'customer-image-error' : 'customer-image-help'}>
           <legend className="mb-2 block text-sm font-medium text-gray-900">
-            Profile image
+            Profile photo
           </legend>
-          <p className="mb-3 text-sm text-gray-500">
-            Choose one of the profile images already available in your customer directory.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {avatars.map((avatar, index) => {
-              const id = `customer-avatar-${index}`;
-              return (
-                <div key={avatar.src}>
-                  <input
-                    id={id}
-                    name="image_url"
-                    type="radio"
-                    value={avatar.src}
-                    required
-                    defaultChecked={index === 0}
-                    className="peer sr-only"
-                    aria-label={`${avatar.name} profile image`}
-                    aria-describedby={state.errors?.image_url ? 'customer-image-error' : undefined}
-                  />
-                  <label
-                    htmlFor={id}
-                    className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-gray-200 bg-white p-2 text-center text-xs font-medium text-gray-700 transition hover:border-blue-300 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600"
-                  >
-                    <Image
-                      src={avatar.src}
-                      alt=""
-                      width={56}
-                      height={56}
-                      className="h-14 w-14 rounded-full object-cover"
-                    />
-                    <span>{avatar.name}</span>
-                  </label>
-                </div>
-              );
-            })}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            {previewUrl ? (
+              <Image
+                src={previewUrl}
+                alt="Selected customer photo preview"
+                width={112}
+                height={112}
+                unoptimized
+                className="h-28 w-28 shrink-0 rounded-full object-cover ring-4 ring-white shadow-sm"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border border-dashed border-gray-300 bg-white text-sm text-gray-400"
+              >
+                No photo
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <label htmlFor="image_file" className="sr-only">
+                Upload a customer profile photo
+              </label>
+              <input
+                id="image_file"
+                name="image_file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                required
+                aria-invalid={Boolean(state.errors?.image_file)}
+                aria-describedby={state.errors?.image_file ? 'customer-image-error' : 'customer-image-help'}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  setPreviewUrl(file ? URL.createObjectURL(file) : null);
+                }}
+                className="block w-full text-sm text-gray-600 file:mr-4 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-medium file:text-blue-700 hover:file:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              />
+              <p id="customer-image-help" className="mt-2 text-sm text-gray-500">
+                JPG, PNG, or WebP. Maximum file size: 3 MB.
+              </p>
+              {state.errors?.image_file?.[0] && (
+                <p id="customer-image-error" className="mt-2 text-sm text-red-600" role="alert">
+                  {state.errors.image_file[0]}
+                </p>
+              )}
+            </div>
           </div>
-          {state.errors?.image_url?.[0] && (
-            <p id="customer-image-error" className="mt-2 text-sm text-red-600" role="alert">
-              {state.errors.image_url[0]}
-            </p>
-          )}
         </fieldset>
       </div>
 
