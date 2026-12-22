@@ -8,9 +8,11 @@ import { getCustomerPhotoSrc } from '@/app/lib/customer-photo';
 export default async function InvoicesTable({
   query,
   currentPage,
+  canWrite,
 }: {
   query: string;
   currentPage: number;
+  canWrite: boolean;
 }) {
   const invoices = await fetchFilteredInvoices(query, currentPage);
 
@@ -48,10 +50,12 @@ export default async function InvoicesTable({
                     </p>
                     <p>{formatDateToLocal(invoice.date)}</p>
                   </div>
-                  <div className="flex justify-end gap-2">
-                    <UpdateInvoice id={invoice.id} query={query} currentPage={currentPage} />
-                    <DeleteInvoice id={invoice.id} query={query} currentPage={currentPage} />
-                  </div>
+                  {canWrite && (
+                    <div className="flex justify-end gap-2">
+                      <UpdateInvoice id={invoice.id} query={query} currentPage={currentPage} />
+                      <DeleteInvoice id={invoice.id} query={query} currentPage={currentPage} />
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -74,9 +78,11 @@ export default async function InvoicesTable({
                 <th scope="col" className="px-3 py-5 font-medium">
                   Status
                 </th>
-                <th scope="col" className="relative py-3 pl-6 pr-3">
-                  <span className="sr-only">Edit</span>
-                </th>
+                {canWrite && (
+                  <th scope="col" className="relative py-3 pl-6 pr-3">
+                    <span className="sr-only">Edit</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="bg-white">
@@ -110,12 +116,14 @@ export default async function InvoicesTable({
                   <td className="whitespace-nowrap px-3 py-3">
                     <InvoiceStatus status={invoice.status} />
                   </td>
-                  <td className="whitespace-nowrap py-3 pl-6 pr-3">
-                    <div className="flex justify-end gap-3">
-                      <UpdateInvoice id={invoice.id} query={query} currentPage={currentPage} />
-                      <DeleteInvoice id={invoice.id} query={query} currentPage={currentPage} />
-                    </div>
-                  </td>
+                  {canWrite && (
+                    <td className="whitespace-nowrap py-3 pl-6 pr-3">
+                      <div className="flex justify-end gap-3">
+                        <UpdateInvoice id={invoice.id} query={query} currentPage={currentPage} />
+                        <DeleteInvoice id={invoice.id} query={query} currentPage={currentPage} />
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

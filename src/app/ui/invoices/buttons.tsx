@@ -6,10 +6,14 @@ import { invoiceListSearchParams } from '@/app/lib/utils';
 export function CreateInvoice({
   query,
   currentPage,
+  canWrite,
 }: {
   query: string;
   currentPage: number;
+  canWrite: boolean;
 }) {
+  if (!canWrite) return null;
+
   const search = invoiceListSearchParams(query, currentPage);
 
   return (

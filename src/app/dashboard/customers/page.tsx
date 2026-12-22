@@ -4,13 +4,18 @@ import Link from 'next/link';
 import { UserPlusIcon } from '@heroicons/react/24/outline';
 import { fetchCustomerProfiles } from '@/app/lib/data';
 import { getCustomerPhotoSrc } from '@/app/lib/customer-photo';
+import { getDatabaseAccess } from '@/app/lib/authorization';
 
 export const metadata = {
   title: 'Customers',
 }
 
 export default async function Page() {
-  const customers = await fetchCustomerProfiles();
+  const [customers, access] = await Promise.all([
+    fetchCustomerProfiles(),
+    getDatabaseAccess(),
+  ]);
+  const canWrite = access === 'admin';
 
   return (
     <main className="w-full">
@@ -21,14 +26,19 @@ export default async function Page() {
             Select a customer to review their purchase history.
           </p>
         </div>
-        <Link
-          href="/dashboard/customers/create"
-          className="flex h-10 w-fit items-center gap-2 rounded-lg bg-blue-500 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-        >
-          <UserPlusIcon className="h-5 w-5" aria-hidden="true" />
-          Add customer
-        </Link>
+        {canWrite && (
+          <Link
+            href="/dashboard/customers/create"
+            className="flex h-10 w-fit items-center gap-2 rounded-lg bg-blue-500 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          >
+            <UserPlusIcon className="h-5 w-5" aria-hidden="true" />
+            Add customer
+          </Link>
+        )}
       </div>
+      {/*{!canWrite && (
+        <p className="mb-6 text-sm text-gray-500">Read-only access. Contact an administrator to make changes.</p>
+      )}*/}
 
       {customers.length === 0 ? (
         <div className="rounded-xl bg-gray-50 p-8 text-center text-gray-500">

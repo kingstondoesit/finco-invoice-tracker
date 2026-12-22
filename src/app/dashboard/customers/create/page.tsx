@@ -1,12 +1,18 @@
 import Link from 'next/link';
 import { lusitana } from '@/app/ui/fonts';
 import CreateCustomerForm from '@/app/ui/customers/create-form';
+import { getDatabaseAccess } from '@/app/lib/authorization';
+import { redirect } from 'next/navigation';
 
 export const metadata = {
   title: 'Create Customer',
 };
 
-export default function CreateCustomerPage() {
+export default async function CreateCustomerPage() {
+  if ((await getDatabaseAccess()) !== 'admin') {
+    redirect('/dashboard/customers?access=admin-required');
+  }
+
   return (
     <main className="w-full">
       <Link

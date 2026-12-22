@@ -4,6 +4,8 @@ import { fetchInvoiceById, fetchCustomers } from '@/app/lib/data';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { invoiceListHref, invoiceListSearchParams } from '@/app/lib/utils';
+import { getDatabaseAccess } from '@/app/lib/authorization';
+import { redirect } from 'next/navigation';
 
 export const metadata: Metadata = {
   title: 'Edit Invoice',
@@ -13,6 +15,10 @@ export default async function Page(props: {
   params: Promise<{ id: string }>;
   searchParams?: Promise<{ query?: string; page?: string }>;
 }) {
+  if ((await getDatabaseAccess()) !== 'admin') {
+    redirect('/dashboard/invoices?access=admin-required');
+  }
+
   const params = await props.params;
   const id = params.id;
   const searchParams = await props.searchParams;
