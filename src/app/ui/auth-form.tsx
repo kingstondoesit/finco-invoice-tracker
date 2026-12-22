@@ -6,9 +6,9 @@ import { ChartBarSquareIcon } from '@heroicons/react/24/outline';
 import { LoginLink, RegisterLink } from '@kinde-oss/kinde-auth-nextjs/components';
 
 const providers = [
-  { name: 'Google', connectionId: 'conn_0194622d19f9f3bd8eac07c23bffbef8' },
-  { name: 'Apple', connectionId: 'conn_01a299a1e3761b428473b601182c3498' },
-];
+  { name: 'Google', connectionId: process.env.KINDE_GOOGLE_CONNECTION_ID ?? '' },
+  { name: 'Apple', connectionId: process.env.KINDE_APPLE_CONNECTION_ID ?? '' },
+].filter((provider) => provider.connectionId.trim().length > 0);
 
 type AuthFormProps = {
   mode: 'login' | 'signup';
@@ -64,20 +64,22 @@ export default function AuthForm({ mode }: AuthFormProps) {
               {isSignup ? 'Start organizing your invoices and customers.' : 'Choose a quick sign-in option or continue with email.'}
             </p>
 
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              {providers.map((provider) => {
-                const ProviderAuthLink = isSignup ? RegisterLink : LoginLink;
-                return (
-                  <ProviderAuthLink
-                    key={provider.name}
-                    authUrlParams={{ connection_id: provider.connectionId }}
-                    className="flex min-h-12 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-foreground transition hover:border-brand hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-                  >
-                    Continue with {provider.name}
-                  </ProviderAuthLink>
-                );
-              })}
-            </div>
+            {providers.length > 0 && (
+              <div className={`mt-6 grid gap-3 ${providers.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                {providers.map((provider) => {
+                  const ProviderAuthLink = isSignup ? RegisterLink : LoginLink;
+                  return (
+                    <ProviderAuthLink
+                      key={provider.name}
+                      authUrlParams={{ connection_id: provider.connectionId }}
+                      className="flex min-h-12 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-foreground transition hover:border-brand hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                    >
+                      Continue with {provider.name}
+                    </ProviderAuthLink>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="my-5 flex items-center gap-4" aria-hidden="true">
               <span className="h-px flex-1 bg-border" />
