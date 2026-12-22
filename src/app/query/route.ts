@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { getDatabaseAccess } from '../lib/authorization';
 import { pool } from '../lib/db';
 
 async function listInvoices(client: PoolClient) {
@@ -27,6 +28,11 @@ async function fetchInvoicesPages(client: PoolClient, query: string) {
     }
 
 export async function GET() {
+    const access = await getDatabaseAccess();
+    if (access === 'anonymous') {
+        return Response.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     let client: PoolClient | undefined;
     try {  
         client = await pool.connect();

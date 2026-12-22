@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import type { PoolClient } from 'pg';
+import { getDatabaseAccess } from '../lib/authorization';
 import { invoices, customers, revenue, users } from '../lib/placeholder-data';
 import { pool } from '../lib/db';
 
@@ -102,7 +103,15 @@ async function seedRevenue(client: PoolClient) {
   }
 }
 
-export async function GET() {
+export async function POST() {
+  const access = await getDatabaseAccess();
+  if (access === 'anonymous') {
+    return Response.json({ error: 'Authentication required' }, { status: 401 });
+  }
+  if (access !== 'admin') {
+    return Response.json({ error: 'Administrator access required' }, { status: 403 });
+  }
+
   let client: PoolClient | undefined;
   let transactionStarted = false;
 

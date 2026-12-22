@@ -1,11 +1,11 @@
 'use server';
 
-import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server';
 import { del, put } from '@vercel/blob';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { getDatabaseAccess, requireDatabaseAdmin } from './authorization';
 import { pool } from './data';
 import type { PoolClient } from 'pg';
 import { invoiceListHref } from './utils';
@@ -21,6 +21,7 @@ const FormSchema = z.object({
 const CreateInvoice = FormSchema.omit({ id: true, date: true });
 
 export async function createInvoice(query: string, page: number, formData: FormData) {
+  await requireDatabaseAdmin();
   const client = await pool.connect();
   try {
     const { customer_Id, amount, status } = CreateInvoice.parse({
@@ -61,6 +62,7 @@ export async function updateInvoice(
   page: number,
   formData: FormData,
 ) {
+  await requireDatabaseAdmin();
   const client = await pool.connect();
   try {
     const { customer_Id, amount, status } = UpdateInvoice.parse({
@@ -94,6 +96,7 @@ export async function updateInvoice(
 }
 
 export async function deleteInvoice(id: string, query: string, page: number) {
+  await requireDatabaseAdmin();
   const client = await pool.connect();
   try {
     await client.query(
@@ -120,7 +123,7 @@ export async function deleteInvoice(id: string, query: string, page: number) {
 }
 
 // Reuse the invoice action's checked-out connection instead of taking another pool slot.
-export async function updateRevenue(client: PoolClient) {
+async function updateRevenue(client: PoolClient) {
   try {
     // Delete the existing revenue data
     await client.query(`DELETE FROM revenue`);
@@ -226,14 +229,8 @@ export async function createCustomer(
   _previousState: CreateCustomerState,
   formData: FormData,
 ): Promise<CreateCustomerState> {
-  const session = getKindeServerSession();
-  if (!(await session.isAuthenticated())) {
-    return { message: 'Your session has expired. Sign in and try again.' };
-  }
-
-  const user = await session.getUser();
-  if (!user?.id) {
-    return { message: 'Unable to verify your account. Please sign in again.' };
+  if ((await getDatabaseAccess()) !== 'admin') {
+    return { message: 'You need administrator access to create customers.' };
   }
 
   const parsed = CreateCustomerSchema.safeParse({
