@@ -3,17 +3,17 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
   color-scheme: light;
+  --background: #f5f7fb;
+  --surface: #ffffff;
+  --foreground: #172033;
+  --muted: #68758a;
+  --brand: #1d6ef6;
+  --border: color-mix(in srgb, var(--muted) 18%, white);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #111827;
-    --foreground: #f3f4f6;
-    color-scheme: dark;
-  }
+html {
+  background: var(--background);
 }
 
 body {
@@ -27,82 +27,6 @@ body {
 @layer utilities {
   .text-balance {
     text-wrap: balance;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .bg-white {
-    background-color: #111827;
-  }
-
-  .bg-gray-50 {
-    background-color: #1f2937;
-  }
-
-  .bg-gray-100 {
-    background-color: #273449;
-  }
-
-  .bg-gray-200 {
-    background-color: #374151;
-  }
-
-  .bg-blue-50,
-  .hover\:bg-blue-50:hover,
-  .hover\:bg-sky-100:hover {
-    background-color: #1e3a8a;
-  }
-
-  .bg-green-50 {
-    background-color: #052e1a;
-  }
-
-  .bg-amber-50 {
-    background-color: #422006;
-  }
-
-  .bg-green-500 {
-    background-color: #166534;
-  }
-
-  .text-gray-900,
-  .text-gray-800 {
-    color: #f9fafb;
-  }
-
-  .text-gray-700 {
-    color: #e5e7eb;
-  }
-
-  .text-gray-600,
-  .text-gray-500 {
-    color: #cbd5e1;
-  }
-
-  .text-gray-400,
-  .text-gray-300 {
-    color: #9ca3af;
-  }
-
-  .text-blue-600,
-  .text-blue-500 {
-    color: #93c5fd;
-  }
-
-  .placeholder\:text-gray-500::placeholder {
-    color: #cbd5e1;
-    opacity: 1;
-  }
-
-  .border-gray-100,
-  .border-gray-200,
-  .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
-  .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #475569;
-  }
-
-  .ring-white {
-    --tw-ring-color: #1f2937;
   }
 }
 

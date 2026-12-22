@@ -16,7 +16,11 @@ const config: Config = {
       },
       colors: {
         background: "var(--background)",
+        surface: "var(--surface)",
         foreground: "var(--foreground)",
+        muted: "var(--muted)",
+        brand: "var(--brand)",
+        border: "var(--border)",
         blue: {
           500: "#1D6EF6",
       },
